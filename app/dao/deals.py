@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from app.config import logger
 from app.dao.base import BaseDAO
 from app.database import async_session_maker
-from app.models.deals import Deals, Course
+from app.models.deals import Deals, DealsRef, Course
 
 
 class DealsDAO(BaseDAO):
@@ -21,7 +21,11 @@ class DealsDAO(BaseDAO):
             except IntegrityError as e:
                 logger.error(e)
                 return False
-            
-    
+
+
 class CourseDAO(BaseDAO):
     model = Course
+
+
+class DealsRefDAO(BaseDAO):
+    model = DealsRef

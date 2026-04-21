@@ -33,7 +33,7 @@ class WorkersDAO(BaseDAO):
                 .join(Teams, cls.model.teamId == Teams.id) \
                 .join(Rights, cls.model.rights == Rights.id) \
                 .join(LCTypes, cls.model.lcType == LCTypes.id) \
-                .join(TeamsRef, cls.model.teamId == TeamsRef.teamId, isouter=True) \
+                .join(TeamsRef, (cls.model.teamId == TeamsRef.teamId) & (cls.model.id == TeamsRef.workerId), isouter=True) \
                 .join(Accesses, cls.model.access == Accesses.id) \
                 .where(cls.model.teamId == teamId) \
                 .order_by(desc(cls.model.id))

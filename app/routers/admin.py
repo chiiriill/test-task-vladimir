@@ -58,8 +58,6 @@ async def add_team_workers(data: SWorkerRegister, access: dict = Depends(get_acc
     if await WorkersDAO.get_one_or_none(name=data.name):
         return SBaseResponse(success=False, msg='Работник с таким именем уже существует')
     hashed_password = get_password_hash(data.password)
-    if data.percent is not None and data.rights == 1:
-        await TeamsRefDAO.add(teamId=data.teamId, percent=data.percent)
     if data.courseId is None:
         course = await CourseDAO.get_one_or_none(currency='RUB', isDefault=True)
         data.courseId = course.id if course else 1
@@ -67,6 +65,8 @@ async def add_team_workers(data: SWorkerRegister, access: dict = Depends(get_acc
         course = await CourseDAO.get_one_or_none(currency='RUB', isDefaultPayout=True)
         data.courseIdPayout = course.id if course else 1
     result = await WorkersDAO.add(**data.model_dump(exclude={'password', 'percent'}), password=hashed_password)
+    if data.percent is not None and data.rights == 1:
+        await TeamsRefDAO.add(teamId=data.teamId, workerId=result["id"], percent=data.percent)
     return SBaseResponse(result=result['id'])
 
 
@@ -81,18 +81,26 @@ async def get_team_workers(teamId: int, access: dict = Depends(get_access)) -> S
 @router.put('/team/workers', name='Изменить юзера команды')
 async def update_team_workers(data: SWorkerUpdate, access: dict = Depends(get_access)) -> SBaseResponse:
     logger.info(f'PUT /admin/team/workers | {access["user"]} | {data.model_dump(exclude_none=True, exclude={"password"})}')
+    worker = await WorkersDAO.get_one_or_none(id=data.id)
+    if not worker:
+        return SBaseResponse(success=False, msg="Работник не найден")
+    final_rights = data.rights if data.rights is not None else worker.rights
     if data.password:
         hashed_password = get_password_hash(data.password)
         await WorkersDAO.update(data.id, password=hashed_password, otp=None)
         data.password = None
     if data.inWork is False:
         await WorkersDAO.update(data.id, workStatus='nonactive')
-    if data.percent is not None:
-        worker = await WorkersDAO.get_one_or_none(id=data.id)
-        team_ref = await TeamsRefDAO.get_one_or_none(teamId=worker.teamId)
+    team_ref = await TeamsRefDAO.get_one_or_none(teamId=worker.teamId, workerId=worker.id)
+    if final_rights == 1 and data.percent is not None:
         if team_ref:
             await TeamsRefDAO.update(id=team_ref.id, percent=data.percent)
         else:
-            await TeamsRefDAO.add(teamId=worker.teamId, percent=data.percent)
-    result = await WorkersDAO.update(**data.model_dump(exclude_none=True, exclude={'percent', 'payoutLimitToday', 'payinLimitToday'}))
+            await TeamsRefDAO.add(teamId=worker.teamId, workerId=worker.id, percent=data.percent)
+    elif final_rights != 1 and team_ref:
+        await TeamsRefDAO.delete(teamId=worker.teamId, workerId=worker.id)
+    update_payload = data.model_dump(exclude_none=True, exclude={'percent', 'payoutLimitToday', 'payinLimitToday'})
+    if len(update_payload) == 1 and "id" in update_payload:
+        return SBaseResponse(result=data.id)
+    result = await WorkersDAO.update(**update_payload)
     return SBaseResponse(result=result['id'])

@@ -1,5 +1,5 @@
 from app.database import Base
-from sqlalchemy import Column, DateTime, Integer, String, Boolean, Float, ForeignKey, BigInteger
+from sqlalchemy import Column, DateTime, Integer, String, Boolean, Float, ForeignKey, UniqueConstraint
 
 
 class Teams(Base):
@@ -18,7 +18,11 @@ class Teams(Base):
 
 class TeamsRef(Base):
     __tablename__ = 'teams_ref'
+    __table_args__ = (
+        UniqueConstraint('teamId', 'workers', name='uc_team_refs_workers_teams'),
+    )
 
     id = Column(Integer, primary_key=True)
     teamId = Column(ForeignKey('teams.id'))
+    workerId = Column(ForeignKey('workers.id'))
     percent = Column(Float)
